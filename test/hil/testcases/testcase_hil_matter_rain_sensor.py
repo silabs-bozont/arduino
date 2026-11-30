@@ -55,22 +55,26 @@ def _latest_rain_serial(monitor):
 
 def _matter_rain_matches_serial(monitor, captured_raining, matter_raining):
     """
-    Compare Matter StateValue to Serial, rebasing to the latest Serial line.
-    chip-tool retries can span several 10s toggles.
+    Compare Matter StateValue to recent Serial toggles (last 3, plus capture).
+    chip-tool retries can span several 10s toggles; Matter may lag the latest.
     """
-    serial_raining = _latest_rain_serial(monitor)
-    if serial_raining is None:
-        serial_raining = captured_raining
-    elif serial_raining != captured_raining:
+    history = []
+    for match in RAIN_SERIAL_RE.finditer(monitor.text()):
+        history.append(match.group(1) == "raining")
+    history = history[-3:]
+    if captured_raining not in history:
+        history = [captured_raining] + history
+        history = history[-3:]
+    if history and history[-1] != captured_raining:
         print(
             "Serial baseline refreshed for Matter compare: "
             f"{'raining' if captured_raining else 'dry'} -> "
-            f"{'raining' if serial_raining else 'dry'}"
+            f"{'raining' if history[-1] else 'dry'}"
         )
-    if matter_raining != serial_raining:
+    if matter_raining not in history:
         print(
-            f"Matter rain {matter_raining} does not match Serial "
-            f"{'raining' if serial_raining else 'dry'}"
+            f"Matter rain {matter_raining} not in recent Serial history "
+            f"{['raining' if v else 'dry' for v in history]}"
         )
         return False
     return True

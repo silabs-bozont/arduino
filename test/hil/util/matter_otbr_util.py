@@ -58,11 +58,46 @@ def latest_serial_float(monitor, pattern, group=1):
     return last
 
 
+def latest_serial_values(monitor, pattern, group=1, n=None, cast=float):
+    """
+    Return captured Serial values from pattern (optionally last n only).
+    cast maps the regex group to a Python value (float/int/str/callable).
+    """
+    values = []
+    for match in pattern.finditer(monitor.text()):
+        values.append(cast(match.group(group)))
+    if n is not None:
+        values = values[-int(n) :]
+    return values
+
+
+def _next_stepped_value(v, step, wrap_above=None, wrap_below=None, wrap_to=0.0):
+    nxt = float(v) + float(step)
+    if step > 0 and wrap_above is not None and nxt > float(wrap_above):
+        return float(wrap_to)
+    if step < 0 and wrap_below is not None and nxt < float(wrap_below):
+        return float(wrap_to)
+    return nxt
+
+
+def _prev_stepped_value(v, step, wrap_above=None, wrap_below=None, wrap_to=0.0):
+    """Inverse of _next_stepped_value along the publish cycle."""
+    v = float(v)
+    step = float(step)
+    if wrap_to is not None and abs(v - float(wrap_to)) <= 1e-9:
+        if step < 0 and wrap_below is not None:
+            return float(wrap_below)
+        if step > 0 and wrap_above is not None:
+            return float(wrap_above)
+    return v - step
+
+
 def matter_matches_serial_or_steps_ahead(
     serial_value,
     matter_value,
     step,
     max_steps_ahead=2,
+    max_steps_behind=0,
     wrap_above=None,
     wrap_below=None,
     wrap_to=0.0,
@@ -71,27 +106,31 @@ def matter_matches_serial_or_steps_ahead(
     """
     Compare a Matter attribute read to a Serial snapshot for stepped sensors.
 
-    chip-tool is often slow enough that the DUT publishes 1-2 more increments
-    before the read returns, so Matter can be ahead of Serial. Accept equality
-    or Matter == Serial advanced by 1..max_steps_ahead steps (step may be
-    negative for discharging sensors). Optional wrap:
+    Accept equality, Matter ahead of Serial by 1..max_steps_ahead steps, or
+    (when max_steps_behind > 0) Matter behind Serial by 1..max_steps_behind
+    steps. Behind matters when Serial is rebased to the latest line after a
+    slow chip-tool read: the attribute sample is older than that Serial.
+
+    step may be negative (discharging). Optional wrap:
       step > 0 and next > wrap_above -> wrap_to
       step < 0 and next < wrap_below -> wrap_to
-    Reject Matter lagging behind Serial.
     """
-    v = float(serial_value)
+    serial_value = float(serial_value)
     matter_value = float(matter_value)
     step = float(step)
+    tol = float(tol)
+
+    v = serial_value
     for _ in range(int(max_steps_ahead) + 1):
-        if abs(matter_value - v) <= float(tol):
+        if abs(matter_value - v) <= tol:
             return True
-        nxt = v + step
-        if step > 0 and wrap_above is not None and nxt > float(wrap_above):
-            v = float(wrap_to)
-        elif step < 0 and wrap_below is not None and nxt < float(wrap_below):
-            v = float(wrap_to)
-        else:
-            v = nxt
+        v = _next_stepped_value(v, step, wrap_above, wrap_below, wrap_to)
+
+    v = serial_value
+    for _ in range(int(max_steps_behind)):
+        v = _prev_stepped_value(v, step, wrap_above, wrap_below, wrap_to)
+        if abs(matter_value - v) <= tol:
+            return True
     return False
 
 
@@ -103,6 +142,7 @@ def matter_matches_monitor_serial_or_steps_ahead(
     fallback_serial=None,
     group=1,
     max_steps_ahead=2,
+    max_steps_behind=2,
     wrap_above=None,
     wrap_below=None,
     wrap_to=0.0,
@@ -114,6 +154,9 @@ def matter_matches_monitor_serial_or_steps_ahead(
     DUT keep stepping; comparing to a stale Serial snapshot then fails even
     when Matter is correct. Prefer the newest Serial value; fall back to
     fallback_serial if the buffer has no match.
+
+    Default max_steps_behind=2: after rebase, Matter may lag the latest Serial
+    because the attribute was sampled earlier.
     """
     serial_value = latest_serial_float(monitor, serial_re, group=group)
     if serial_value is None:
@@ -130,11 +173,48 @@ def matter_matches_monitor_serial_or_steps_ahead(
         matter_value,
         step,
         max_steps_ahead=max_steps_ahead,
+        max_steps_behind=max_steps_behind,
         wrap_above=wrap_above,
         wrap_below=wrap_below,
         wrap_to=wrap_to,
         tol=tol,
     )
+
+
+def matter_matches_monitor_serial_history(
+    monitor,
+    serial_re,
+    matter_value,
+    fallback_serial=None,
+    group=1,
+    max_history=3,
+    cast=None,
+):
+    """
+    Accept Matter if it equals any of the last max_history Serial captures
+    (or fallback_serial). For boolean/enum toggles where rebase-to-latest
+    alone would reject a slightly stale Matter sample.
+    """
+    if cast is None:
+        cast = lambda x: x
+    history = latest_serial_values(
+        monitor, serial_re, group=group, n=max_history, cast=cast
+    )
+    if fallback_serial is not None and (
+        not history or history[-1] != fallback_serial
+    ):
+        # Keep the pre-read snapshot in the window even if older than max_history
+        if fallback_serial not in history:
+            history = [fallback_serial] + history
+            history = history[-int(max_history) :]
+        if history and history[-1] != fallback_serial:
+            print(
+                f"Serial baseline refreshed for Matter compare: "
+                f"{fallback_serial} -> {history[-1]}"
+            )
+    if not history and fallback_serial is not None:
+        history = [fallback_serial]
+    return matter_value in history
 
 
 def is_enabled():

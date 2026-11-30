@@ -129,7 +129,7 @@ def testcase_hil_matter_co_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter CO {matter_1:.0f} ppb is not Serial {co_1:.0f} ppb "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -156,7 +156,7 @@ def testcase_hil_matter_co_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter CO {matter_2:.0f} ppb is not Serial {co_2:.0f} ppb "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 

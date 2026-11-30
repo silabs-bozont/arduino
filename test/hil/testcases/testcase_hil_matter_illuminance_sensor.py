@@ -131,7 +131,7 @@ def testcase_hil_matter_illuminance_sensor(current_board, variant, current_board
         ):
             print(
                 f"Matter illuminance {matter_1:.2f} lx is not Serial {lux_1:.2f} lx "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -158,7 +158,7 @@ def testcase_hil_matter_illuminance_sensor(current_board, variant, current_board
         ):
             print(
                 f"Matter illuminance {matter_2:.2f} lx is not Serial {lux_2:.2f} lx "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 

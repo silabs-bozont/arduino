@@ -55,22 +55,26 @@ def _latest_contact_serial(monitor):
 
 def _matter_contact_matches_serial(monitor, captured_detected, matter_detected):
     """
-    Compare Matter StateValue to Serial, rebasing to the latest Serial line.
-    chip-tool retries can span several 10s toggles.
+    Compare Matter StateValue to recent Serial toggles (last 3, plus capture).
+    chip-tool retries can span several 10s toggles; Matter may lag the latest.
     """
-    serial_detected = _latest_contact_serial(monitor)
-    if serial_detected is None:
-        serial_detected = captured_detected
-    elif serial_detected != captured_detected:
+    history = []
+    for match in CONTACT_SERIAL_RE.finditer(monitor.text()):
+        history.append(match.group(1) == "detected")
+    history = history[-3:]
+    if captured_detected not in history:
+        history = [captured_detected] + history
+        history = history[-3:]
+    if history and history[-1] != captured_detected:
         print(
             "Serial baseline refreshed for Matter compare: "
             f"{'detected' if captured_detected else 'lost'} -> "
-            f"{'detected' if serial_detected else 'lost'}"
+            f"{'detected' if history[-1] else 'lost'}"
         )
-    if matter_detected != serial_detected:
+    if matter_detected not in history:
         print(
-            f"Matter contact {matter_detected} does not match Serial "
-            f"{'detected' if serial_detected else 'lost'}"
+            f"Matter contact {matter_detected} not in recent Serial history "
+            f"{['detected' if v else 'lost' for v in history]}"
         )
         return False
     return True

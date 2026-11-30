@@ -129,7 +129,7 @@ def testcase_hil_matter_tvoc_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter TVOC {matter_1:.0f} ppb is not latest Serial "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -157,7 +157,7 @@ def testcase_hil_matter_tvoc_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter TVOC {matter_2:.0f} ppb is not latest Serial "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 

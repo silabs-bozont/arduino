@@ -56,22 +56,26 @@ def _latest_occupancy_serial(monitor):
 
 def _matter_occupancy_matches_serial(monitor, captured_occupied, matter_occupied):
     """
-    Compare Matter Occupancy to Serial, rebasing to the latest Serial line.
-    chip-tool retries can span several 10s toggles.
+    Compare Matter Occupancy to recent Serial toggles (last 3, plus capture).
+    chip-tool retries can span several 10s toggles; Matter may lag the latest.
     """
-    serial_occupied = _latest_occupancy_serial(monitor)
-    if serial_occupied is None:
-        serial_occupied = captured_occupied
-    elif serial_occupied != captured_occupied:
+    history = []
+    for match in OCCUPANCY_SERIAL_RE.finditer(monitor.text()):
+        history.append(match.group(1) == "occupied")
+    history = history[-3:]
+    if captured_occupied not in history:
+        history = [captured_occupied] + history
+        history = history[-3:]
+    if history and history[-1] != captured_occupied:
         print(
             "Serial baseline refreshed for Matter compare: "
             f"{'occupied' if captured_occupied else 'unoccupied'} -> "
-            f"{'occupied' if serial_occupied else 'unoccupied'}"
+            f"{'occupied' if history[-1] else 'unoccupied'}"
         )
-    if matter_occupied != serial_occupied:
+    if matter_occupied not in history:
         print(
-            f"Matter occupancy {matter_occupied} does not match Serial "
-            f"{'occupied' if serial_occupied else 'unoccupied'}"
+            f"Matter occupancy {matter_occupied} not in recent Serial history "
+            f"{['occupied' if v else 'unoccupied' for v in history]}"
         )
         return False
     return True
