@@ -41,6 +41,9 @@
 #include <app/clusters/identify-server/identify-server.h>
 #include <app/util/attribute-metadata.h>
 #include <lib/support/CodeUtils.h>
+#include <lib/support/EnforceFormat.h>
+#include <atomic>
+#include <cstdarg>
 
 using ::chip::CommandId;
 
@@ -84,6 +87,8 @@ public:
   static bool isDeviceCommissioned();
   static bool isDeviceThreadConnected();
   void decommission();
+  void enableDebugLogging(Print& output = Serial);
+  void disableDebugLogging();
   void set_vendor_name(const char* vendor_name);
   void set_product_name(const char* product_name);
   void set_serial_number(const char* serial_number);
@@ -93,6 +98,10 @@ public:
   void set_software_version_string(const char* software_version);
 private:
   void set_matter_device_property_string(char* dest, size_t capacity, const char* src);
+  static void debug_log_redirect(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(3, 0);
+  void debug_log_write(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(4, 0);
+
+  std::atomic<Print*> debug_log_output{ nullptr };
 };
 
 extern MatterClass Matter;

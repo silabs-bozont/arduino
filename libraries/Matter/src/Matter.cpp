@@ -33,6 +33,8 @@
 #include <QRCodeSetupPayloadParser.h>
 #include <ManualSetupPayloadGenerator.h>
 #include <ProvisionManager.h>
+#include <platform/logging/LogV.h>
+#include <cstdio>
 #include <cstring>
 
 using namespace chip;
@@ -364,6 +366,76 @@ void MatterClass::decommission()
     // The device will reboot after the decommissioning has completed
     yield();
   }
+}
+
+// Formats one Matter SDK log line and sends it to the debug log output.
+// The line goes out in a single write, so prints from other tasks cannot split it.
+// Not inlined to keep the line buffer off the stack while the SDK formats its own copy.
+__attribute__((noinline)) void MatterClass::debug_log_write(const char* module, uint8_t category, const char* msg, va_list args)
+{
+  Print* output = this->debug_log_output.load();
+  // The output is written with blocking calls which are not allowed in interrupt context
+  if (output == nullptr || xPortIsInsideInterrupt()) {
+    return;
+  }
+
+  char category_char;
+  switch (category) {
+    case chip::Logging::kLogCategory_Error:
+      category_char = 'E';
+      break;
+    case chip::Logging::kLogCategory_Detail:
+      category_char = 'D';
+      break;
+    default:
+      category_char = 'I';
+      break;
+  }
+
+  char line[CHIP_CONFIG_LOG_MESSAGE_MAX_SIZE];
+  // Leave room for the line ending, longer messages are truncated
+  const size_t capacity = sizeof(line) - 2;
+  const unsigned long now_ms = millis();
+
+  int written = snprintf(line, capacity, "[%lu.%03lu][%c][%s] ", now_ms / 1000, now_ms % 1000, category_char, module);
+  if (written < 0) {
+    return;
+  }
+  size_t len = min(static_cast<size_t>(written), capacity - 1);
+
+  written = vsnprintf(line + len, capacity - len, msg, args);
+  if (written > 0) {
+    len = min(len + static_cast<size_t>(written), capacity - 1);
+  }
+  line[len++] = '\r';
+  line[len++] = '\n';
+
+  output->write(reinterpret_cast<const uint8_t*>(line), len);
+}
+
+// Receives every Matter SDK log message while debug logging is enabled.
+// Static because the SDK takes a plain function pointer, it forwards to the Matter instance.
+void MatterClass::debug_log_redirect(const char* module, uint8_t category, const char* msg, va_list args)
+{
+  // Keep the default log output of the SDK (RTT) working
+  va_list platform_args;
+  va_copy(platform_args, args);
+  chip::Logging::Platform::LogV(module, category, msg, platform_args);
+  va_end(platform_args);
+
+  Matter.debug_log_write(module, category, msg, args);
+}
+
+void MatterClass::enableDebugLogging(Print& output)
+{
+  this->debug_log_output.store(&output);
+  chip::Logging::SetLogRedirectCallback(MatterClass::debug_log_redirect);
+}
+
+void MatterClass::disableDebugLogging()
+{
+  chip::Logging::SetLogRedirectCallback(nullptr);
+  this->debug_log_output.store(nullptr);
 }
 
 void MatterClass::set_matter_device_property_string(char* dest, size_t capacity, const char* src)

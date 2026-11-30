@@ -181,6 +181,12 @@ Returns whether the device is connected to the Thread network.
 ```void decommission();```
 Decommissions the device from its paired network by erasing the stored network keys, then performs a reboot.
 
+```void enableDebugLogging(Print& output = Serial);```
+Prints the log of the Matter stack to the provided output (```Serial``` by default), mixed in with whatever the sketch prints. Disabled by default. Call it after ```begin()``` has been called on the output (e.g. ```Serial.begin(115200)```) and before ```Matter.begin()``` to see as much of the startup as possible. Each log line looks like ```[12.067][I][DL] message``` - uptime in seconds, level (```E``` error, ```I``` info, ```D``` detail) and the Matter module. The log is still available on RTT as well. Printing is blocking, so heavy logging (e.g. during commissioning) slows the sketch and the Matter stack down a bit - use it for debugging only.
+
+```void disableDebugLogging();```
+Stops printing the Matter stack log to the output set by ```enableDebugLogging()```.
+
 ## Appliance classes
 
 Each Matter appliance class has a ```begin()``` and an ```end()``` function.
