@@ -130,7 +130,7 @@ def testcase_hil_matter_pressure_sensor(current_board, variant, current_board_po
         ):
             print(
                 f"Matter pressure {matter_1:.1f} hPa is not Serial {pressure_1:.1f} hPa "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -157,7 +157,7 @@ def testcase_hil_matter_pressure_sensor(current_board, variant, current_board_po
         ):
             print(
                 f"Matter pressure {matter_2:.1f} hPa is not Serial {pressure_2:.1f} hPa "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 

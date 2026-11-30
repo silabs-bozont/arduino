@@ -64,6 +64,11 @@ def _next_air_quality(label):
     return AIR_QUALITY_CYCLE[(idx + 1) % len(AIR_QUALITY_CYCLE)]
 
 
+def _prev_air_quality(label):
+    idx = AIR_QUALITY_CYCLE.index(label)
+    return AIR_QUALITY_CYCLE[(idx - 1) % len(AIR_QUALITY_CYCLE)]
+
+
 def _is_one_air_quality_step(previous, current):
     return current == _next_air_quality(previous)
 
@@ -71,7 +76,8 @@ def _is_one_air_quality_step(previous, current):
 def _matter_air_quality_matches_serial(monitor, captured_label, matter_value):
     """
     Compare Matter AirQuality to Serial. Rebase to latest Serial (chip-tool
-    retries) and allow up to 2 cycle steps ahead.
+    retries) and allow up to 2 cycle steps ahead or behind (Matter sample may
+    be older than the refreshed Serial line).
     """
     serial_label = _latest_air_quality_serial(monitor)
     if serial_label is None:
@@ -93,9 +99,15 @@ def _matter_air_quality_matches_serial(monitor, captured_label, matter_value):
             return True
         label = _next_air_quality(label)
 
+    label = serial_label
+    for _ in range(2):
+        label = _prev_air_quality(label)
+        if label == matter_label:
+            return True
+
     print(
         f"Matter air quality {matter_label} is not Serial {serial_label} "
-        f"or up to 2 steps ahead"
+        f"or within +/-2 cycle steps"
     )
     return False
 

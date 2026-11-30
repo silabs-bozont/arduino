@@ -130,7 +130,7 @@ def testcase_hil_matter_humidity_sensor(current_board, variant, current_board_po
         ):
             print(
                 f"Matter humidity {matter_1:.2f}% is not Serial {humidity_1:.1f}% "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -157,7 +157,7 @@ def testcase_hil_matter_humidity_sensor(current_board, variant, current_board_po
         ):
             print(
                 f"Matter humidity {matter_2:.2f}% is not Serial {humidity_2:.1f}% "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 

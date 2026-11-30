@@ -74,8 +74,10 @@ def _latest_battery_serial(monitor):
 def _matter_battery_matches_serial(monitor, serial_percent, serial_mv, matter_percent, matter_mv):
     """
     Accept Matter percent/voltage equal to Serial, or up to 2 discharge steps
-    ahead (-5% / matching mV, wrap 0->100). Rebase to the latest Serial pair
-    after chip-tool retries. Percent and voltage are checked independently.
+    ahead/behind (-5% / matching mV, wrap 0->100). Rebase to the latest Serial
+    pair after chip-tool retries. Behind is needed after rebase: the Matter
+    sample can be older than the newest Serial line. Percent and voltage are
+    checked independently.
     """
     latest = _latest_battery_serial(monitor)
     if latest is not None:
@@ -89,24 +91,30 @@ def _matter_battery_matches_serial(monitor, serial_percent, serial_mv, matter_pe
 
     pct_ok = matter_otbr_util.matter_matches_serial_or_steps_ahead(
         serial_percent, matter_percent, -PERCENT_STEP,
+        max_steps_ahead=2, max_steps_behind=2,
         wrap_below=0, wrap_to=100, tol=0,
     )
-    mv_ok = False
+    # Voltage follows percent; allow the same +/-2 step window around Serial %
+    allowed_mv = set()
     p = int(serial_percent)
-    for _ in range(3):
-        if int(matter_mv) == _expected_voltage_mv(p):
-            mv_ok = True
-            break
-        p = 100 if p == 0 else p - PERCENT_STEP
+    allowed_mv.add(_expected_voltage_mv(p))
+    p_fwd = p
+    p_back = p
+    for _ in range(2):
+        p_fwd = 100 if p_fwd == 0 else p_fwd - PERCENT_STEP
+        p_back = 0 if p_back == 100 else p_back + PERCENT_STEP
+        allowed_mv.add(_expected_voltage_mv(p_fwd))
+        allowed_mv.add(_expected_voltage_mv(p_back))
+    mv_ok = int(matter_mv) in allowed_mv
     if not pct_ok:
         print(
             f"Matter percent {matter_percent}% is not Serial {serial_percent}% "
-            f"or up to 2 steps ahead"
+            f"or within +/-2 discharge steps"
         )
     if not mv_ok:
         print(
             f"Matter voltage {matter_mv} mV is not Serial {serial_mv} mV "
-            f"or up to 2 discharge steps ahead"
+            f"or within +/-2 discharge steps"
         )
     return pct_ok and mv_ok
 

@@ -130,7 +130,7 @@ def testcase_hil_matter_flow_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter flow {matter_1:.2f} m3/h is not Serial {flow_1:.2f} m3/h "
-                f"or up to 2 steps ahead"
+                f"or within +/-2 steps"
             )
             return did_run, False
 
@@ -157,7 +157,7 @@ def testcase_hil_matter_flow_sensor(current_board, variant, current_board_port):
         ):
             print(
                 f"Matter flow {matter_2:.2f} m3/h is not Serial {flow_2:.2f} m3/h "
-                f"or up to 2 steps ahead after increment"
+                f"or within +/-2 steps after increment"
             )
             return did_run, False
 
