@@ -23,7 +23,7 @@ MatterLightbulb matter_bulb;
 void setup()
 {
   Serial.begin(115200);
-  Matter.set_product_name("Matter on/off lightbulb");
+  Matter.setProductName("Matter on/off lightbulb");
   Matter.begin();
   matter_bulb.begin();
 

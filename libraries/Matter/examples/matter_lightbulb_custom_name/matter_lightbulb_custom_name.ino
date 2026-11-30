@@ -5,12 +5,12 @@
    product name and serial number can be set to customize Matter devices.
 
    There are two identity layers:
-   - Root Basic Information (the Matter device itself): Matter.set_vendor_name() /
-     Matter.set_product_name() / Matter.set_serial_number()
+   - Root Basic Information (the Matter device itself): Matter.setVendorName() /
+     Matter.setProductName() / Matter.setSerialNumber()
    - Bridged endpoints (the lightbulb appliance): matter_bulb.set_* APIs
 
    Root names/serial are used when NVM has not been factory-provisioned; provisioned NVM
-   values take precedence over Matter.set_*().
+   values take precedence over Matter.set*().
 
    NOTE: some Matter ecosystems may ignore or choose not to display the values set here.
 
@@ -36,13 +36,13 @@ void setup()
   Serial.begin(115200);
 
   // Root Basic Information (node-level) - set before Matter.begin() / commissioning
-  Matter.set_vendor_name("Aperture Science Innovators");
-  Matter.set_product_name("Enrichment Core");
-  Matter.set_hardware_version(9999);
-  Matter.set_hardware_version_string("v9.999");
-  Matter.set_software_version(1957);
-  Matter.set_software_version_string("1.9.57");
-  Matter.set_serial_number("A-9999-1957");
+  Matter.setVendorName("Aperture Science Innovators");
+  Matter.setProductName("Enrichment Core");
+  Matter.setHardwareVersion(9999);
+  Matter.setHardwareVersionString("v9.999");
+  Matter.setSoftwareVersion(1957);
+  Matter.setSoftwareVersionString("1.9.57");
+  Matter.setSerialNumber("A-9999-1957");
 
   Matter.begin();
   matter_bulb.begin();

@@ -45,7 +45,7 @@ namespace {
 /**
  * Delegates to the Silabs provision DeviceInstanceInfoProvider with Arduino-owned
  * NVM-then-buffer fallbacks for root BasicInformation strings/versions that sketches
- * set via Matter.set_* (factory NVM still wins when present)
+ * set via Matter.set*() (factory NVM still wins when present)
  */
 class ArduinoMatterDeviceInstanceInfoProvider : public DeviceInstanceInfoProvider
 {

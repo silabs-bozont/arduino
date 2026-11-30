@@ -223,7 +223,7 @@ void MatterClass::begin()
   InitDynamicEndpointHandler();
 
   if (!arduino_matter_serial_number_user_set) {
-    this->set_matter_device_property_string(
+    this->setMatterDevicePropertyString(
       arduino_matter_serial_number,
       kArduinoMatterDeviceNameCapacity,
       getDeviceUniqueIdStr().c_str());
@@ -231,55 +231,55 @@ void MatterClass::begin()
   InstallArduinoMatterDeviceInstanceInfoProvider();
 }
 
-void MatterClass::set_vendor_name(const char* vendor_name)
+void MatterClass::setVendorName(const char* vendor_name)
 {
-  this->set_matter_device_property_string(
+  this->setMatterDevicePropertyString(
     arduino_matter_vendor_name,
     kArduinoMatterDeviceNameCapacity,
     vendor_name);
 }
 
-void MatterClass::set_product_name(const char* product_name)
+void MatterClass::setProductName(const char* product_name)
 {
-  this->set_matter_device_property_string(
+  this->setMatterDevicePropertyString(
     arduino_matter_product_name,
     kArduinoMatterDeviceNameCapacity,
     product_name);
 }
 
-void MatterClass::set_serial_number(const char* serial_number)
+void MatterClass::setSerialNumber(const char* serial_number)
 {
   if (!serial_number) {
     return;
   }
-  this->set_matter_device_property_string(
+  this->setMatterDevicePropertyString(
     arduino_matter_serial_number,
     kArduinoMatterDeviceNameCapacity,
     serial_number);
   arduino_matter_serial_number_user_set = true;
 }
 
-void MatterClass::set_hardware_version(uint16_t hardware_version)
+void MatterClass::setHardwareVersion(uint16_t hardware_version)
 {
   arduino_matter_hardware_version = hardware_version;
 }
 
-void MatterClass::set_hardware_version_string(const char* hardware_version)
+void MatterClass::setHardwareVersionString(const char* hardware_version)
 {
-  this->set_matter_device_property_string(
+  this->setMatterDevicePropertyString(
     arduino_matter_hardware_version_string,
     kArduinoMatterHardwareVersionStringCapacity,
     hardware_version);
 }
 
-void MatterClass::set_software_version(uint32_t software_version)
+void MatterClass::setSoftwareVersion(uint32_t software_version)
 {
   arduino_matter_software_version = software_version;
 }
 
-void MatterClass::set_software_version_string(const char* software_version)
+void MatterClass::setSoftwareVersionString(const char* software_version)
 {
-  this->set_matter_device_property_string(
+  this->setMatterDevicePropertyString(
     arduino_matter_software_version_string,
     kArduinoMatterSoftwareVersionStringCapacity,
     software_version);
@@ -371,7 +371,7 @@ void MatterClass::decommission()
 // Formats one Matter SDK log line and sends it to the debug log output.
 // The line goes out in a single write, so prints from other tasks cannot split it.
 // Not inlined to keep the line buffer off the stack while the SDK formats its own copy.
-__attribute__((noinline)) void MatterClass::debug_log_write(const char* module, uint8_t category, const char* msg, va_list args)
+__attribute__((noinline)) void MatterClass::debugLogWrite(const char* module, uint8_t category, const char* msg, va_list args)
 {
   Print* output = this->debug_log_output.load();
   // The output is written with blocking calls which are not allowed in interrupt context
@@ -415,7 +415,7 @@ __attribute__((noinline)) void MatterClass::debug_log_write(const char* module, 
 
 // Receives every Matter SDK log message while debug logging is enabled.
 // Static because the SDK takes a plain function pointer, it forwards to the Matter instance.
-void MatterClass::debug_log_redirect(const char* module, uint8_t category, const char* msg, va_list args)
+void MatterClass::debugLogRedirect(const char* module, uint8_t category, const char* msg, va_list args)
 {
   // Keep the default log output of the SDK (RTT) working
   va_list platform_args;
@@ -423,13 +423,13 @@ void MatterClass::debug_log_redirect(const char* module, uint8_t category, const
   chip::Logging::Platform::LogV(module, category, msg, platform_args);
   va_end(platform_args);
 
-  Matter.debug_log_write(module, category, msg, args);
+  Matter.debugLogWrite(module, category, msg, args);
 }
 
 void MatterClass::enableDebugLogging(Print& output)
 {
   this->debug_log_output.store(&output);
-  chip::Logging::SetLogRedirectCallback(MatterClass::debug_log_redirect);
+  chip::Logging::SetLogRedirectCallback(MatterClass::debugLogRedirect);
 }
 
 void MatterClass::disableDebugLogging()
@@ -438,7 +438,7 @@ void MatterClass::disableDebugLogging()
   this->debug_log_output.store(nullptr);
 }
 
-void MatterClass::set_matter_device_property_string(char* dest, size_t capacity, const char* src)
+void MatterClass::setMatterDevicePropertyString(char* dest, size_t capacity, const char* src)
 {
   if (!dest || !src || capacity == 0) {
     return;

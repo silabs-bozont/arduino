@@ -89,17 +89,17 @@ public:
   void decommission();
   void enableDebugLogging(Print& output = Serial);
   void disableDebugLogging();
-  void set_vendor_name(const char* vendor_name);
-  void set_product_name(const char* product_name);
-  void set_serial_number(const char* serial_number);
-  void set_hardware_version(uint16_t hardware_version);
-  void set_hardware_version_string(const char* hardware_version);
-  void set_software_version(uint32_t software_version);
-  void set_software_version_string(const char* software_version);
+  void setVendorName(const char* vendor_name);
+  void setProductName(const char* product_name);
+  void setSerialNumber(const char* serial_number);
+  void setHardwareVersion(uint16_t hardware_version);
+  void setHardwareVersionString(const char* hardware_version);
+  void setSoftwareVersion(uint32_t software_version);
+  void setSoftwareVersionString(const char* software_version);
 private:
-  void set_matter_device_property_string(char* dest, size_t capacity, const char* src);
-  static void debug_log_redirect(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(3, 0);
-  void debug_log_write(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(4, 0);
+  void setMatterDevicePropertyString(char* dest, size_t capacity, const char* src);
+  static void debugLogRedirect(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(3, 0);
+  void debugLogWrite(const char* module, uint8_t category, const char* msg, va_list args) ENFORCE_FORMAT(4, 0);
 
   std::atomic<Print*> debug_log_output{ nullptr };
 };

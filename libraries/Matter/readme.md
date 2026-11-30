@@ -140,27 +140,27 @@ The class has the following methods available:
 ```void begin();```
 Starts Matter and the dynamic endpoint handler on the device. Must be called before calling ```begin()``` on any appliance class.
 
-Root vendor/product/hardware/serial are served by an Arduino ```DeviceInstanceInfoProvider``` wrapper: factory NVM wins when present, otherwise the ```Matter.set_*``` buffers (filled in ```Matter.begin()``` for serial with the chip unique ID if unset). Software version still uses a ConfigurationManager config remap.
+Root vendor/product/hardware/serial are served by an Arduino ```DeviceInstanceInfoProvider``` wrapper: factory NVM wins when present, otherwise the ```Matter.set*()``` buffers (filled in ```Matter.begin()``` for serial with the chip unique ID if unset). Software version still uses a ConfigurationManager config remap.
 
-```void set_vendor_name(const char* vendor_name);```
+```void setVendorName(const char* vendor_name);```
 Sets the manufacturer/vendor name exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Has no effect if the device was factory-provisioned with a vendor name in NVM (provisioned values take precedence). Maximum length is 32 characters.
 
-```void set_product_name(const char* product_name);```
+```void setProductName(const char* product_name);```
 Sets the product/model name exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Has no effect if the device was factory-provisioned with a product name in NVM (provisioned values take precedence). Maximum length is 32 characters.
 
-```void set_serial_number(const char* serial_number);```
+```void setSerialNumber(const char* serial_number);```
 Sets the serial number exposed on the root Basic Information cluster (what Home Assistant / matter.js show as the device Serial). Call this in ```setup()``` before ```Matter.begin()``` to override. If unset, ```Matter.begin()``` defaults to the chip unique ID (`0x` + 16 hex digits from ```getDeviceUniqueIdStr()```). Has no effect if the device was factory-provisioned with a serial number in NVM (provisioned values take precedence). Maximum length is 32 characters. Bridged appliances use ```appliance.set_serial_number()``` separately.
 
-```void set_hardware_version(uint16_t hardware_version);```
+```void setHardwareVersion(uint16_t hardware_version);```
 Sets the hardware version number exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Has no effect if the device was factory-provisioned with a hardware version in NVM.
 
-```void set_hardware_version_string(const char* hardware_version);```
+```void setHardwareVersionString(const char* hardware_version);```
 Sets the hardware version string exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Has no effect if the device was factory-provisioned with a hardware version string in NVM. Maximum length is 32 characters.
 
-```void set_software_version(uint32_t software_version);```
+```void setSoftwareVersion(uint32_t software_version);```
 Sets the software version number exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Not backed by NVM provision storage — the value set here (or the default) is always used.
 
-```void set_software_version_string(const char* software_version);```
+```void setSoftwareVersionString(const char* software_version);```
 Sets the software version string exposed on the root Basic Information cluster. Call this in ```setup()``` before commissioning. Not backed by NVM provision storage — the value set here (or the default) is always used. Maximum length is 63 characters.
 
 ```String getManualPairingCode();```
@@ -206,7 +206,7 @@ When this function returns *true* it means that your appliance is able to commun
 
 All appliance classes have the following methods for setting it's custom properties.
 These apply to the appliance's bridged endpoint (`BridgedDeviceBasicInformation`), not the root node.
-Use ```Matter.set_vendor_name()``` / ```Matter.set_product_name()``` / ```Matter.set_serial_number()``` to configure the root Basic Information cluster.
+Use ```Matter.setVendorName()``` / ```Matter.setProductName()``` / ```Matter.setSerialNumber()``` to configure the root Basic Information cluster.
 
 ```void set_device_name(const char* device_name);```
 Sets the name of the device.

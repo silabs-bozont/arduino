@@ -41,7 +41,7 @@ MatterLightbulb matter_bulb;
 void setup()
 {
   Serial.begin(115200);
-  Matter.set_product_name("Matter BLE lightbulb");
+  Matter.setProductName("Matter BLE lightbulb");
   Matter.begin();
   matter_bulb.begin();
 
