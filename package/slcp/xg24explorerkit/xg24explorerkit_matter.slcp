@@ -135,26 +135,18 @@ config_file:
       file_id: iostream_eusart_config
 
 include:
-  # Resolved relative to staged SLCP under matter_workspace/slc/apps/arduino/
-  - path: ../../../../third_party/matter_sdk/examples/lighting-app/silabs/include
+  # Local project headers (staged into gen/ by prepare_matter_project_in_output)
+  - path: include
     file_list:
       - path: AppConfig.h
       - path: AppEvent.h
       - path: CHIPProjectConfig.h
-    directory: include
-  - path: ../../../../third_party/matter_sdk/examples/platform/silabs/customer
-    file_list:
       - path: CustomerAppTask.h
-    directory: include
-  - path: .
-    file_list:
       - path: MatterBLE.h
 
 source:
-  - path: ../../../../third_party/matter_sdk/examples/platform/silabs/customer/CustomerAppTask.cpp
-    directory: src
-  - path: ../../../../third_party/matter_sdk/examples/platform/silabs/main.cpp
-    directory: src
+  # Arduino owns main via --wrap=main; do not pull Matter platform main.cpp
+  - path: src/CustomerAppTask.cpp
 
 define:
   - name: CHIP_CRYPTO_PLATFORM

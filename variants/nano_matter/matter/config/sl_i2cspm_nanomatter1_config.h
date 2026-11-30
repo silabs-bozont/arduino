@@ -69,4 +69,3 @@
 // <<< sl:end pin_tool >>>
 
 #endif // SL_I2CSPM_NANOMATTER1_CONFIG_H
-

@@ -22,9 +22,7 @@ zap_cli = None
 arduino_gcc_dir = None
 
 gsdk_cpp_empty_folder = "app/common/example/empty/"
-# Staged Matter SLCP workspace (symlinks into matter_extension_dir; never writes origin)
 matter_workspace_dir = "matter_workspace/"
-matter_workspace_slcp_rel = "slc/apps/arduino/"
 gsdk_license_file = "gsdk_license"
 variants_folder = "../variants/"
 
@@ -143,7 +141,9 @@ def generate_gsdk(current_platform_config):
         if is_zigbee:
             prepare_zigbee_zap_for_project(project_slcp_file, zigbee_project_zap_file)
         if is_matter:
-            matter_staged_slcp = prepare_matter_workspace_for_project(
+            # Stage SLCP + app files into gen/ first; SLC -np then keeps include/src
+            # as project-local (generating from matter_workspace left broken ../ refs).
+            matter_staged_slcp = prepare_matter_project_in_output(
                 project_slcp_file, matter_project_zap_file, additional_files
             )
         generate_project_with_slc_direct(
@@ -153,11 +153,8 @@ def generate_gsdk(current_platform_config):
             is_ble_arduino=is_ble_arduino,
             is_zigbee=is_zigbee,
             is_matter=is_matter,
+            preserve_output_dir=is_matter,
         )
-        if is_matter:
-            # -cpsdk leaves SLCP include/source as broken ../ relative paths;
-            # materialize Arduino Matter app files into gen/ like classic SLC did.
-            materialize_matter_arduino_project_files()
     else:
         slcp_folder = gsdk_cpp_empty_folder
         copy_slcp_file(slcp_folder, project_slcp_file, additional_files)
@@ -365,62 +362,91 @@ def rewrite_matter_zap_sdk_packages(zap_file_path):
         print(f"Disabled Basic Information on {disabled_basic_info} non-root endpoint type(s)")
 
 
-def prepare_matter_workspace_for_project(project_slcp_file, matter_zap_file, additional_files):
+def stage_matter_arduino_app_files(slcp_dir):
     """
-    Stage a Matter SLCP workspace that mirrors extension-relative paths
-    (../../../../third_party/...) without writing into the origin Matter extension.
-    Returns the absolute path of the staged SLCP.
+    Copy Arduino Matter app headers/sources next to the staged SLCP so SLC -np
+    materializes them into gen/ (local include:/source: paths). Does not modify
+    the Matter extension — read-only copies out of it.
+    """
+    if not matter_extension_dir or not os.path.isdir(matter_extension_dir):
+        print(f"matter_extension_dir missing for app-file staging: {matter_extension_dir}")
+        exit(-1)
+
+    ext = os.path.abspath(matter_extension_dir)
+    lighting_include = os.path.join(
+        ext, "third_party/matter_sdk/examples/lighting-app/silabs/include"
+    )
+    customer_dir = os.path.join(
+        ext, "third_party/matter_sdk/examples/platform/silabs/customer"
+    )
+    matter_ble_src = os.path.abspath(os.path.join("slcp", "common", "MatterBLE.h"))
+
+    include_dir = os.path.join(slcp_dir, "include")
+    src_dir = os.path.join(slcp_dir, "src")
+    os.makedirs(include_dir, exist_ok=True)
+    os.makedirs(src_dir, exist_ok=True)
+
+    for name in ("AppConfig.h", "AppEvent.h", "CHIPProjectConfig.h"):
+        src = os.path.join(lighting_include, name)
+        if not os.path.exists(src):
+            print(f"Missing Matter lighting include: {src}")
+            exit(-1)
+        shutil.copy(src, os.path.join(include_dir, name))
+
+    customer_hdr = os.path.join(customer_dir, "CustomerAppTask.h")
+    customer_src = os.path.join(customer_dir, "CustomerAppTask.cpp")
+    if not os.path.exists(customer_hdr) or not os.path.exists(customer_src):
+        print(f"Missing CustomerAppTask sources under {customer_dir}")
+        exit(-1)
+    shutil.copy(customer_hdr, os.path.join(include_dir, "CustomerAppTask.h"))
+    shutil.copy(customer_src, os.path.join(src_dir, "CustomerAppTask.cpp"))
+
+    if not os.path.exists(matter_ble_src):
+        print(f"MatterBLE.h not found at {matter_ble_src}")
+        exit(-1)
+    shutil.copy(matter_ble_src, os.path.join(include_dir, "MatterBLE.h"))
+
+    print(f"Staged Matter Arduino app files under {slcp_dir}/include and src")
+
+
+def prepare_matter_project_in_output(project_slcp_file, matter_zap_file, additional_files):
+    """
+    Clear slc_output_dir and stage the Matter SLCP + Arduino app files there so
+    SLC generate (-np -cpsdk) can run in-place. Local include:/source: paths then
+    stay as gen/include and gen/src (no post-generate materialize). Never writes
+    into the Matter extension. Returns the staged SLCP path under gen/.
     """
     if not matter_extension_dir or not os.path.isdir(matter_extension_dir):
         print(f"matter_extension_dir missing: {matter_extension_dir}")
         exit(-1)
 
-    workspace = os.path.abspath(matter_workspace_dir)
-    if os.path.exists(workspace):
-        shutil.rmtree(workspace)
-    os.makedirs(workspace)
-
-    # Symlink extension trees needed by SLCP relative paths
-    for name in ("third_party", "src", "slc", "provision.mattpconf"):
-        src = os.path.join(os.path.abspath(matter_extension_dir), name)
-        dst = os.path.join(workspace, name)
-        if not os.path.exists(src):
-            print(f"Missing in Matter extension: {src}")
-            exit(-1)
-        os.symlink(src, dst)
-
-    for name in ("matter.slce", "matter.slsdk"):
-        src = os.path.join(os.path.abspath(matter_extension_dir), name)
-        dst = os.path.join(workspace, name)
-        if os.path.exists(src) and not os.path.exists(dst):
-            os.symlink(src, dst)
-
-    slcp_dir = os.path.join(workspace, matter_workspace_slcp_rel)
-    os.makedirs(slcp_dir, exist_ok=True)
+    slcp_dir = os.path.abspath(slc_output_dir)
+    if os.path.exists(slcp_dir):
+        shutil.rmtree(slcp_dir)
+    os.makedirs(slcp_dir)
 
     staged_slcp = os.path.join(slcp_dir, os.path.basename(project_slcp_file))
     shutil.copy(os.path.abspath(project_slcp_file), staged_slcp)
 
     package_slcp_dir = os.path.dirname(os.path.abspath(project_slcp_file))
-    for name in (
-        "sl_spidrv_eusart_xg24explorerkit1_config.h",
-        "sl_iostream_eusart_xg24explorerkit1_config.h",
-    ):
-        src = os.path.join(package_slcp_dir, name)
-        if os.path.exists(src):
-            shutil.copy(src, os.path.join(slcp_dir, name))
+    for name in os.listdir(package_slcp_dir):
+        if name.endswith("_config.h"):
+            shutil.copy(os.path.join(package_slcp_dir, name), os.path.join(slcp_dir, name))
 
-    matter_ble = os.path.abspath(os.path.join("slcp", "common", "MatterBLE.h"))
-    if os.path.exists(matter_ble):
-        shutil.copy(matter_ble, os.path.join(slcp_dir, "MatterBLE.h"))
+    stage_matter_arduino_app_files(slcp_dir)
 
     for file in additional_files:
         if type(file) == list:
             src = file[0]
             if os.path.exists(src):
+                # MatterBLE.h is already staged under include/; skip duplicate at root
+                if os.path.basename(src) == "MatterBLE.h":
+                    continue
                 shutil.copy(src, os.path.join(slcp_dir, os.path.basename(src)))
         else:
             if os.path.exists(file):
+                if os.path.basename(file) == "MatterBLE.h":
+                    continue
                 shutil.copy(file, os.path.join(slcp_dir, os.path.basename(file)))
 
     zap_dest_dir = os.path.join(slcp_dir, "config", "zcl")
@@ -436,7 +462,7 @@ def prepare_matter_workspace_for_project(project_slcp_file, matter_zap_file, add
         shutil.copy(zap_dest, src_zap)
         print(f"Updated shared Matter ZAP: {src_zap}")
 
-    print(f"Staged Matter workspace SLCP: {staged_slcp}")
+    print(f"Staged Matter project in output dir: {staged_slcp}")
     return staged_slcp
 
 
@@ -478,20 +504,24 @@ def prepare_arduino_nano_matter_board_extension():
 
 
 def generate_project_with_slc_direct(project_slcp_file, board_opn, project_name,
-                                     is_ble_arduino=False, is_zigbee=False, is_matter=False):
+                                     is_ble_arduino=False, is_zigbee=False, is_matter=False,
+                                     preserve_output_dir=False):
     """
     Generate directly from an SLCP under package/ (SiSDK 2026.x).
     Uses -cpsdk -np and --sdk-package-path for sibling extensions
     (AIML, Matter, arduino_matter_gatt, arduino_ble_hci, arduino_nano_matter_board)
     For Zigbee/Matter, passes --tool-path so SLC uses the configured ZAP adapter pack (not PATH).
+    If preserve_output_dir is True (Matter), slc_output_dir was already prepared and
+    must not be wiped — generate runs in-place over the staged project.
     """
     print("Starting SLC generation (direct from package SLCP)...")
 
     project_slcp_abs = os.path.abspath(project_slcp_file)
     slc_output_abs = os.path.abspath(slc_output_dir)
 
-    if os.path.exists(slc_output_abs) and os.path.isdir(slc_output_abs):
-        shutil.rmtree(slc_output_abs)
+    if not preserve_output_dir:
+        if os.path.exists(slc_output_abs) and os.path.isdir(slc_output_abs):
+            shutil.rmtree(slc_output_abs)
 
     trust_sdk()
 
@@ -933,104 +963,6 @@ def patch_matter_device_descriptors(vendor_name, vendor_id):
     print("Patched Matter device descriptors")
 
 
-def materialize_matter_arduino_project_files():
-    """
-    SLC -cpsdk does not copy SLCP include:/source: entries that resolve via the
-    staged Matter workspace relative paths. Copy the Arduino Matter app headers
-    and CustomerAppTask into gen/, fix makefile include paths, and add the
-    CustomerAppTask build recipe. Platform main.cpp is omitted — Arduino core
-    owns main via --wrap=main and calls SilabsMatterConfig::AppInit().
-    """
-    if not matter_extension_dir or not os.path.isdir(matter_extension_dir):
-        print(f"matter_extension_dir missing for materialize: {matter_extension_dir}")
-        exit(-1)
-
-    ext = os.path.abspath(matter_extension_dir)
-    lighting_include = os.path.join(
-        ext, "third_party/matter_sdk/examples/lighting-app/silabs/include"
-    )
-    customer_dir = os.path.join(
-        ext, "third_party/matter_sdk/examples/platform/silabs/customer"
-    )
-    matter_ble_src = os.path.abspath(os.path.join("slcp", "common", "MatterBLE.h"))
-
-    include_dir = os.path.join(slc_output_dir, "include")
-    src_dir = os.path.join(slc_output_dir, "src")
-    os.makedirs(include_dir, exist_ok=True)
-    os.makedirs(src_dir, exist_ok=True)
-
-    for name in ("AppConfig.h", "AppEvent.h", "CHIPProjectConfig.h"):
-        src = os.path.join(lighting_include, name)
-        if not os.path.exists(src):
-            print(f"Missing Matter lighting include: {src}")
-            exit(-1)
-        shutil.copy(src, os.path.join(include_dir, name))
-
-    customer_hdr = os.path.join(customer_dir, "CustomerAppTask.h")
-    customer_src = os.path.join(customer_dir, "CustomerAppTask.cpp")
-    if not os.path.exists(customer_hdr) or not os.path.exists(customer_src):
-        print(f"Missing CustomerAppTask sources under {customer_dir}")
-        exit(-1)
-    shutil.copy(customer_hdr, os.path.join(include_dir, "CustomerAppTask.h"))
-    shutil.copy(customer_src, os.path.join(src_dir, "CustomerAppTask.cpp"))
-
-    if os.path.exists(matter_ble_src):
-        shutil.copy(matter_ble_src, os.path.join(include_dir, "MatterBLE.h"))
-    else:
-        print(f"Warning: MatterBLE.h not found at {matter_ble_src}")
-
-    # Fix broken -cpsdk relative includes and ensure -Iinclude is present
-    mak_file = find_type_of_file_in_dir(".mak", slc_output_dir)
-    if mak_file is None:
-        print("Could not find project .mak to patch Matter includes")
-        exit(-1)
-    mak_path = os.path.join(slc_output_dir, mak_file)
-    with open(mak_path, "r") as in_file:
-        buf = in_file.readlines()
-
-    broken_include_substrings = (
-        "-I../third_party/matter_sdk/examples/lighting-app/silabs/include",
-        "-I../third_party/matter_sdk/examples/platform/silabs/customer",
-        "-I../matter_workspace/slc/apps/arduino",
-    )
-    new_buf = []
-    has_include_flag = False
-    for line in buf:
-        if any(s in line for s in broken_include_substrings):
-            continue
-        if line.strip() == "-Iinclude" or line.strip() == "-Iinclude \\":
-            has_include_flag = True
-        new_buf.append(line)
-
-    if not has_include_flag:
-        inserted = False
-        for i, line in enumerate(new_buf):
-            if line.startswith("INCLUDES += \\"):
-                new_buf.insert(i + 1, " -Iinclude \\\n")
-                inserted = True
-                break
-        if not inserted:
-            print("Warning: could not insert -Iinclude into project makefile")
-
-    # Inject CustomerAppTask.cpp if SLC omitted it
-    customer_obj = "$(OUTPUT_DIR)/project/src/CustomerAppTask.o"
-    if not any(customer_obj in line for line in new_buf):
-        recipe = (
-            f"\n{customer_obj}: src/CustomerAppTask.cpp\n"
-            "\t@$(POSIX_TOOL_PATH)echo 'Building src/CustomerAppTask.cpp'\n"
-            "\t@$(POSIX_TOOL_PATH)mkdir -p $(@D)\n"
-            "\t$(ECHO)$(CXX) $(CXXFLAGS) -c -o $@ src/CustomerAppTask.cpp\n"
-            f"CXXDEPS += {customer_obj[:-2]}.d\n"
-            f"OBJS += {customer_obj}\n"
-        )
-        new_buf.append(recipe)
-
-    with open(mak_path, "w") as out_file:
-        out_file.writelines(new_buf)
-
-    print("Materialized Matter Arduino include/src and patched project makefile")
-
-
 def patch_matter_device_name():
     """
     Patches the Matter BLE device name to "Arduino Matter" (< 21 chars).
@@ -1038,7 +970,10 @@ def patch_matter_device_name():
     app_config_file_path = "include/AppConfig.h"
     app_config_abs = slc_output_dir + app_config_file_path
     if not os.path.exists(app_config_abs):
-        print(f"AppConfig.h not found at {app_config_abs} — run materialize_matter_arduino_project_files first")
+        print(
+            f"AppConfig.h not found at {app_config_abs} — "
+            "expected SLC -np to copy staged Matter app includes into gen/"
+        )
         exit(-1)
 
     with open(app_config_abs, "r") as in_file:
@@ -2003,11 +1938,11 @@ def cleanup_direct_generate(keep_gen_folder=False):
     else:
         if os.path.exists(slc_output_dir):
             shutil.rmtree(slc_output_dir)
-    # Staged Matter workspace only holds symlinks + copied SLCP/ZAP; safe to drop
+    # Drop leftover matter_workspace/ from older generate flows
     workspace = os.path.abspath(matter_workspace_dir)
     if os.path.exists(workspace):
         shutil.rmtree(workspace)
-        print("Removed staged Matter workspace")
+        print("Removed legacy Matter workspace")
 
 
 def get_platform_config_from_arguments():

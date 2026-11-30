@@ -112,4 +112,3 @@
 // <<< sl:end pin_tool >>>
 
 #endif // SL_SPIDRV_EUSART_THINGPLUS1_CONFIG_HEUSART_
-

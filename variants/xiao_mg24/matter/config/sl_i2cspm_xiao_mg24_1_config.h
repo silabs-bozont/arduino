@@ -80,4 +80,3 @@
 // <<< sl:end pin_tool >>>
 
 #endif // SL_I2CSPM_XIAO_MG24_1_CONFIG_H
-

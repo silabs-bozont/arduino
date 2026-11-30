@@ -112,4 +112,3 @@
 // <<< sl:end pin_tool >>>
 
 #endif // SL_SPIDRV_EUSART_XIAO_MG24_1_CONFIG_HEUSART_
-
