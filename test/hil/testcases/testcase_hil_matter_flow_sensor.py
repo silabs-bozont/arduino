@@ -134,16 +134,19 @@ def testcase_hil_matter_flow_sensor(current_board, variant, current_board_port):
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, FLOW_SERIAL_RE) or flow_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, FLOW_SERIAL_RE)
         flow_2, _ = _wait_for_next_flow_serial(monitor, after_index=idx, timeout=20)
         if flow_2 is None:
             print("DUT did not print a second flow value (expected +0.5 m3/h step)")
             return did_run, False
 
-        if not _is_one_flow_increment(flow_1, flow_2):
+        if not _is_one_flow_increment(baseline, flow_2):
             print(
                 f"Flow did not increment by {FLOW_STEP_M3H}: "
-                f"{flow_1:.2f} m3/h -> {flow_2:.2f} m3/h"
+                f"{baseline:.2f} m3/h -> {flow_2:.2f} m3/h"
             )
             return did_run, False
 

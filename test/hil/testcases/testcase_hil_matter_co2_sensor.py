@@ -133,16 +133,19 @@ def testcase_hil_matter_co2_sensor(current_board, variant, current_board_port):
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, CO2_SERIAL_RE) or co2_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, CO2_SERIAL_RE)
         co2_2, _ = _wait_for_next_co2_serial(monitor, after_index=idx, timeout=20)
         if co2_2 is None:
             print("DUT did not print a second CO2 value (expected +15 ppm step)")
             return did_run, False
 
-        if not _is_one_co2_increment(co2_1, co2_2):
+        if not _is_one_co2_increment(baseline, co2_2):
             print(
                 f"CO2 did not increment by {CO2_STEP_PPM:.0f} ppm: "
-                f"{co2_1:.0f} -> {co2_2:.0f}"
+                f"{baseline:.0f} -> {co2_2:.0f}"
             )
             return did_run, False
 

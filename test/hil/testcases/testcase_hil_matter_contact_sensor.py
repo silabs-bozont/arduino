@@ -160,14 +160,20 @@ def testcase_hil_matter_contact_sensor(current_board, variant, current_board_por
         if not _matter_contact_matches_serial(monitor, contact_1, matter_1):
             return did_run, False
 
+        # Advance past latest Serial (chip-tool retries can buffer toggles),
+        # then wait for a truly new sample from that baseline.
+        baseline = _latest_contact_serial(monitor)
+        if baseline is None:
+            baseline = contact_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, CONTACT_SERIAL_RE)
         contact_2, _ = _wait_for_next_contact_serial(monitor, after_index=idx, timeout=20)
         if contact_2 is None:
             print("DUT did not print a second contact state (expected toggle)")
             return did_run, False
-        if contact_2 == contact_1:
+        if contact_2 == baseline:
             print(
                 f"Contact did not toggle: stayed "
-                f"{'detected' if contact_1 else 'lost'}"
+                f"{'detected' if baseline else 'lost'}"
             )
             return did_run, False
 
@@ -180,7 +186,7 @@ def testcase_hil_matter_contact_sensor(current_board, variant, current_board_por
 
         print(
             f"Contact toggle OK: "
-            f"{'detected' if contact_1 else 'lost'} -> "
+            f"{'detected' if baseline else 'lost'} -> "
             f"{'detected' if contact_2 else 'lost'}"
         )
         return did_run, True

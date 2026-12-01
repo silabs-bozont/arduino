@@ -135,16 +135,19 @@ def testcase_hil_matter_illuminance_sensor(current_board, variant, current_board
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, ILLUMINANCE_SERIAL_RE) or lux_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, ILLUMINANCE_SERIAL_RE)
         lux_2, _ = _wait_for_next_illuminance_serial(monitor, after_index=idx, timeout=20)
         if lux_2 is None:
             print("DUT did not print a second illuminance value (expected +15 lx step)")
             return did_run, False
 
-        if not _is_one_illuminance_increment(lux_1, lux_2):
+        if not _is_one_illuminance_increment(baseline, lux_2):
             print(
                 f"Illuminance did not increment by {ILLUMINANCE_STEP_LUX}: "
-                f"{lux_1:.2f} lx -> {lux_2:.2f} lx"
+                f"{baseline:.2f} lx -> {lux_2:.2f} lx"
             )
             return did_run, False
 

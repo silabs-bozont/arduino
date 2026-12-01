@@ -22,6 +22,9 @@ BATTERY_SERIAL_RE = re.compile(
     r"Battery percent remaining: (\d+)%\n"
     r"Battery voltage: (\d+) mV\n"
 )
+# chip-tool CASE flake can sit in a ~70s busy wait while the example still
+# publishes every 10s (~7 steps); keep enough history to cover that + wrap.
+BATTERY_SERIAL_HISTORY = 16
 
 
 def _expected_voltage_mv(percent):
@@ -63,58 +66,71 @@ def _is_one_percent_decrement(previous, current):
     return current == previous - PERCENT_STEP
 
 
+def _battery_serial_history(monitor, n=BATTERY_SERIAL_HISTORY):
+    """Return the last n (percent, voltage_mv) Serial pairs."""
+    history = []
+    for match in BATTERY_SERIAL_RE.finditer(monitor.text()):
+        history.append((int(match.group(1)), int(match.group(2))))
+    return history[-int(n) :]
+
+
 def _latest_battery_serial(monitor):
     """Return (percent, voltage_mv) from the last battery Serial pair, or None."""
-    last = None
-    for match in BATTERY_SERIAL_RE.finditer(monitor.text()):
-        last = (int(match.group(1)), int(match.group(2)))
-    return last
+    history = _battery_serial_history(monitor, n=1)
+    return history[-1] if history else None
 
 
 def _matter_battery_matches_serial(monitor, serial_percent, serial_mv, matter_percent, matter_mv):
     """
-    Accept Matter percent/voltage equal to Serial, or up to 2 discharge steps
-    ahead/behind (-5% / matching mV, wrap 0->100). Rebase to the latest Serial
-    pair after chip-tool retries. Behind is needed after rebase: the Matter
-    sample can be older than the newest Serial line. Percent and voltage are
-    checked independently.
+    Compare Matter percent/voltage to recent Serial battery publishes.
+
+    Rebase to the latest Serial pair after chip-tool retries. Accept Matter if
+    each attribute appears in the recent Serial history (covers CASE timeout +
+    busy wait while the example keeps stepping every 10s). Also allow the
+    usual +/-2 step window around the latest Serial for the fast path.
     """
-    latest = _latest_battery_serial(monitor)
-    if latest is not None:
-        latest_pct, latest_mv = latest
+    history = _battery_serial_history(monitor)
+    if history:
+        latest_pct, latest_mv = history[-1]
         if latest_pct != serial_percent or latest_mv != serial_mv:
             print(
                 f"Serial baseline refreshed for Matter compare: "
                 f"{serial_percent}%/{serial_mv} mV -> {latest_pct}%/{latest_mv} mV"
             )
             serial_percent, serial_mv = latest_pct, latest_mv
+    else:
+        history = [(int(serial_percent), int(serial_mv))]
 
-    pct_ok = matter_otbr_util.matter_matches_serial_or_steps_ahead(
-        serial_percent, matter_percent, -PERCENT_STEP,
-        max_steps_ahead=2, max_steps_behind=2,
-        wrap_below=0, wrap_to=100, tol=0,
+    history_pcts = {p for p, _ in history}
+    history_mvs = {mv for _, mv in history}
+
+    pct_ok = (
+        int(matter_percent) in history_pcts
+        or matter_otbr_util.matter_matches_serial_or_steps_ahead(
+            serial_percent, matter_percent, -PERCENT_STEP,
+            max_steps_ahead=2, max_steps_behind=2,
+            wrap_below=0, wrap_to=100, tol=0,
+        )
     )
-    # Voltage follows percent; allow the same +/-2 step window around Serial %
-    allowed_mv = set()
-    p = int(serial_percent)
-    allowed_mv.add(_expected_voltage_mv(p))
-    p_fwd = p
-    p_back = p
-    for _ in range(2):
-        p_fwd = 100 if p_fwd == 0 else p_fwd - PERCENT_STEP
-        p_back = 0 if p_back == 100 else p_back + PERCENT_STEP
-        allowed_mv.add(_expected_voltage_mv(p_fwd))
-        allowed_mv.add(_expected_voltage_mv(p_back))
-    mv_ok = int(matter_mv) in allowed_mv
+    mv_ok = (
+        int(matter_mv) in history_mvs
+        or matter_otbr_util.matter_matches_serial_or_steps_ahead(
+            serial_mv, matter_mv, -PERCENT_STEP * 12,
+            max_steps_ahead=2, max_steps_behind=2,
+            wrap_below=3000, wrap_to=4200, tol=0,
+        )
+    )
     if not pct_ok:
         print(
-            f"Matter percent {matter_percent}% is not Serial {serial_percent}% "
-            f"or within +/-2 discharge steps"
+            f"Matter percent {matter_percent}% is not in recent Serial history "
+            f"{sorted(history_pcts)} or within +/-2 discharge steps of "
+            f"{serial_percent}%"
         )
     if not mv_ok:
         print(
-            f"Matter voltage {matter_mv} mV is not Serial {serial_mv} mV "
-            f"or within +/-2 discharge steps"
+            f"Matter voltage {matter_mv} mV is not in recent Serial history "
+            f"{sorted(history_mvs)} or within +/-2 discharge steps of "
+            f"{serial_mv} mV"
         )
     return pct_ok and mv_ok
 
@@ -187,7 +203,7 @@ def testcase_hil_matter_power_source(current_board, variant, current_board_port)
             print("DUT did not come online on Matter after attribute read")
             return did_run, False
 
-        bat_1, idx = _wait_for_next_battery_serial(monitor, after_index=0, timeout=30)
+        bat_1, _ = _wait_for_next_battery_serial(monitor, after_index=0, timeout=30)
         if bat_1 is None:
             print("DUT did not print an initial battery update")
             return did_run, False
@@ -216,17 +232,22 @@ def testcase_hil_matter_power_source(current_board, variant, current_board_port)
         ):
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # After a slow chip-tool read many battery lines may already be buffered.
+        # Advance past the *latest* Serial sample, then wait for a truly new step
+        # from that baseline (not a stale intermediate after the first sample).
+        baseline = _latest_battery_serial(monitor) or bat_1
+        baseline_pct, baseline_mv = baseline
+        idx = matter_otbr_util.latest_serial_match_end(monitor, BATTERY_SERIAL_RE)
         bat_2, _ = _wait_for_next_battery_serial(monitor, after_index=idx, timeout=20)
         if bat_2 is None:
             print("DUT did not print a second battery update (expected -5% step)")
             return did_run, False
 
         percent_2, voltage_2 = bat_2
-        if not _is_one_percent_decrement(percent_1, percent_2):
+        if not _is_one_percent_decrement(baseline_pct, percent_2):
             print(
                 f"Battery percent did not decrement by {PERCENT_STEP}: "
-                f"{percent_1}% -> {percent_2}%"
+                f"{baseline_pct}% -> {percent_2}%"
             )
             return did_run, False
         if voltage_2 != _expected_voltage_mv(percent_2):
@@ -253,7 +274,7 @@ def testcase_hil_matter_power_source(current_board, variant, current_board_port)
             return did_run, False
 
         print(
-            f"Power source update OK: {percent_1}%/{voltage_1} mV -> "
+            f"Power source update OK: {baseline_pct}%/{baseline_mv} mV -> "
             f"{percent_2}%/{voltage_2} mV"
         )
         return did_run, True

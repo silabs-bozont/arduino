@@ -161,14 +161,20 @@ def testcase_hil_matter_occupancy_sensor(current_board, variant, current_board_p
         if not _matter_occupancy_matches_serial(monitor, occ_1, matter_1):
             return did_run, False
 
+        # Advance past latest Serial (chip-tool retries can buffer toggles),
+        # then wait for a truly new sample from that baseline.
+        baseline = _latest_occupancy_serial(monitor)
+        if baseline is None:
+            baseline = occ_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, OCCUPANCY_SERIAL_RE)
         occ_2, _ = _wait_for_next_occupancy_serial(monitor, after_index=idx, timeout=20)
         if occ_2 is None:
             print("DUT did not print a second occupancy state (expected toggle)")
             return did_run, False
-        if occ_2 == occ_1:
+        if occ_2 == baseline:
             print(
                 f"Occupancy did not toggle: stayed "
-                f"{'occupied' if occ_1 else 'unoccupied'}"
+                f"{'occupied' if baseline else 'unoccupied'}"
             )
             return did_run, False
 
@@ -181,7 +187,7 @@ def testcase_hil_matter_occupancy_sensor(current_board, variant, current_board_p
 
         print(
             f"Occupancy toggle OK: "
-            f"{'occupied' if occ_1 else 'unoccupied'} -> "
+            f"{'occupied' if baseline else 'unoccupied'} -> "
             f"{'occupied' if occ_2 else 'unoccupied'}"
         )
         return did_run, True

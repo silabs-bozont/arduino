@@ -134,16 +134,19 @@ def testcase_hil_matter_humidity_sensor(current_board, variant, current_board_po
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, HUMIDITY_SERIAL_RE) or humidity_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, HUMIDITY_SERIAL_RE)
         humidity_2, _ = _wait_for_next_humidity_serial(monitor, after_index=idx, timeout=20)
         if humidity_2 is None:
             print("DUT did not print a second humidity value (expected +0.5% step)")
             return did_run, False
 
-        if not _is_one_humidity_increment(humidity_1, humidity_2):
+        if not _is_one_humidity_increment(baseline, humidity_2):
             print(
                 f"Humidity did not increment by {HUMIDITY_STEP}: "
-                f"{humidity_1:.1f}% -> {humidity_2:.1f}%"
+                f"{baseline:.1f}% -> {humidity_2:.1f}%"
             )
             return did_run, False
 

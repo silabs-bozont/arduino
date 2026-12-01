@@ -133,16 +133,19 @@ def testcase_hil_matter_co_sensor(current_board, variant, current_board_port):
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, CO_SERIAL_RE) or co_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, CO_SERIAL_RE)
         co_2, _ = _wait_for_next_co_serial(monitor, after_index=idx, timeout=20)
         if co_2 is None:
             print("DUT did not print a second CO value (expected +15 ppb step)")
             return did_run, False
 
-        if not _is_one_co_increment(co_1, co_2):
+        if not _is_one_co_increment(baseline, co_2):
             print(
                 f"CO did not increment by {CO_STEP_PPB:.0f} ppb: "
-                f"{co_1:.0f} -> {co_2:.0f}"
+                f"{baseline:.0f} -> {co_2:.0f}"
             )
             return did_run, False
 
