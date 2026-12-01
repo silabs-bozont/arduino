@@ -58,6 +58,20 @@ def latest_serial_float(monitor, pattern, group=1):
     return last
 
 
+def latest_serial_match_end(monitor, pattern):
+    """
+    End index of the last regex match in the Serial buffer (0 if none).
+
+    Use this as after_index before waiting for the "next" Serial sample so a
+    slow chip-tool retry (which lets many lines accumulate) does not make
+    "next after first sample" return a stale intermediate line.
+    """
+    end = 0
+    for match in pattern.finditer(monitor.text()):
+        end = match.end()
+    return end
+
+
 def latest_serial_values(monitor, pattern, group=1, n=None, cast=float):
     """
     Return captured Serial values from pattern (optionally last n only).

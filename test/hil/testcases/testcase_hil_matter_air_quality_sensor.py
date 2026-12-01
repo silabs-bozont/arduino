@@ -191,12 +191,16 @@ def testcase_hil_matter_air_quality_sensor(current_board, variant, current_board
         if not _matter_air_quality_matches_serial(monitor, aq_1, matter_1):
             return did_run, False
 
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = _latest_air_quality_serial(monitor) or aq_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, AIR_QUALITY_SERIAL_RE)
         aq_2, _ = _wait_for_next_air_quality_serial(monitor, after_index=idx, timeout=20)
         if aq_2 is None:
             print("DUT did not print a second air quality value (expected cycle step)")
             return did_run, False
-        if not _is_one_air_quality_step(aq_1, aq_2):
-            print(f"Air quality did not advance one step: {aq_1} -> {aq_2}")
+        if not _is_one_air_quality_step(baseline, aq_2):
+            print(f"Air quality did not advance one step: {baseline} -> {aq_2}")
             return did_run, False
 
         ok, matter_2 = matter_otbr_util.matter_read_air_quality(node_id=NODE_ID)
@@ -206,7 +210,7 @@ def testcase_hil_matter_air_quality_sensor(current_board, variant, current_board
         if not _matter_air_quality_matches_serial(monitor, aq_2, matter_2):
             return did_run, False
 
-        print(f"Air quality step OK: {aq_1} -> {aq_2}")
+        print(f"Air quality step OK: {baseline} -> {aq_2}")
         return did_run, True
     finally:
         if monitor is not None:

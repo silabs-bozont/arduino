@@ -134,16 +134,19 @@ def testcase_hil_matter_pressure_sensor(current_board, variant, current_board_po
             )
             return did_run, False
 
-        # Example publishes every 10s; wait for the next stepped value
+        # Advance past latest Serial (chip-tool retries can buffer many steps),
+        # then wait for a truly new sample from that baseline.
+        baseline = matter_otbr_util.latest_serial_float(monitor, PRESSURE_SERIAL_RE) or pressure_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, PRESSURE_SERIAL_RE)
         pressure_2, _ = _wait_for_next_pressure_serial(monitor, after_index=idx, timeout=20)
         if pressure_2 is None:
             print("DUT did not print a second pressure value (expected +5 hPa step)")
             return did_run, False
 
-        if not _is_one_pressure_increment(pressure_1, pressure_2):
+        if not _is_one_pressure_increment(baseline, pressure_2):
             print(
                 f"Pressure did not increment by {PRESSURE_STEP_HPA}: "
-                f"{pressure_1:.1f} hPa -> {pressure_2:.1f} hPa"
+                f"{baseline:.1f} hPa -> {pressure_2:.1f} hPa"
             )
             return did_run, False
 

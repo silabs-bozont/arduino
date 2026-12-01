@@ -160,14 +160,20 @@ def testcase_hil_matter_rain_sensor(current_board, variant, current_board_port):
         if not _matter_rain_matches_serial(monitor, rain_1, matter_1):
             return did_run, False
 
+        # Advance past latest Serial (chip-tool retries can buffer toggles),
+        # then wait for a truly new sample from that baseline.
+        baseline = _latest_rain_serial(monitor)
+        if baseline is None:
+            baseline = rain_1
+        idx = matter_otbr_util.latest_serial_match_end(monitor, RAIN_SERIAL_RE)
         rain_2, _ = _wait_for_next_rain_serial(monitor, after_index=idx, timeout=20)
         if rain_2 is None:
             print("DUT did not print a second rain state (expected toggle)")
             return did_run, False
-        if rain_2 == rain_1:
+        if rain_2 == baseline:
             print(
                 f"Rain did not toggle: stayed "
-                f"{'raining' if rain_1 else 'dry'}"
+                f"{'raining' if baseline else 'dry'}"
             )
             return did_run, False
 
@@ -180,7 +186,7 @@ def testcase_hil_matter_rain_sensor(current_board, variant, current_board_port):
 
         print(
             f"Rain toggle OK: "
-            f"{'raining' if rain_1 else 'dry'} -> "
+            f"{'raining' if baseline else 'dry'} -> "
             f"{'raining' if rain_2 else 'dry'}"
         )
         return did_run, True
