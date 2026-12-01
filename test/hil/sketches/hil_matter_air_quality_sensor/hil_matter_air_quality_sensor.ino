@@ -47,7 +47,7 @@ static const char* air_quality_to_string(AirQuality value)
 void setup()
 {
   Serial.begin(115200);
-  Matter.set_product_name("Matter air quality sensor");
+  Matter.setProductName("Matter air quality sensor");
   Matter.begin();
   matter_air_quality_sensor.begin();
 

@@ -14,7 +14,7 @@ static void handle_serial_commands();
 void setup()
 {
   Serial.begin(115200);
-  Matter.set_product_name("Matter switch");
+  Matter.setProductName("Matter switch");
   Matter.begin();
   matter_switch.begin();
 
