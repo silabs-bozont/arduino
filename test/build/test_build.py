@@ -191,6 +191,7 @@ testlist_common = {
     "../../libraries/SiliconLabs/examples/ble_spp/ble_spp.ino":                                                        all_ble_silabs,
     "../../libraries/SiliconLabs/examples/ble_thingplus_battery_gauge/ble_thingplus_battery_gauge.ino":                thingplusmatter_ble_silabs,
     "../../libraries/SiliconLabs/examples/ble_xg27_devkit_sensors/ble_xg27_devkit_sensors.ino":                        (xg27devkit_ble_silabs, True),
+    "../../libraries/SiliconLabs/examples/crash_report/crash_report.ino":                                              all_variants,
     "../../libraries/SiliconLabs/examples/dac_sawtooth/dac_sawtooth.ino":                                              boards_with_dac,
     "../../libraries/SiliconLabs/examples/hwinfo/hwinfo.ino":                                                          all_variants,
     "../../libraries/SiliconLabs/examples/xg27devkit_sensors/xg27devkit_sensors.ino":                                  (xg27devkit_ble_silabs, True),

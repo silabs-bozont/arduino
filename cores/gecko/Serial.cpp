@@ -29,6 +29,7 @@
 #include <cstdarg>
 #include "em_usart.h"
 #include "sl_iostream.h"
+#include "crash_report.h"
 
 using namespace arduino;
 
@@ -62,6 +63,9 @@ void UARTClass::begin(unsigned long baudrate)
   this->baud_rate_set_fn(baudrate);
   this->initialized = true;
   this->baudrate = baudrate;
+  if (this == &Serial) {
+    crash_report_set_output_ready(true);
+  }
 }
 
 void UARTClass::begin(unsigned long baudrate, uint16_t config)
@@ -74,6 +78,9 @@ void UARTClass::end()
 {
   if (!this->initialized) {
     return;
+  }
+  if (this == &Serial) {
+    crash_report_set_output_ready(false);
   }
   this->deinit_fn();
   this->initialized = false;

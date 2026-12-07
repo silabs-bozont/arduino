@@ -38,6 +38,7 @@ using namespace arduino;
 #include "projdefs.h"
 #include "task.h"
 #include "arduino_variant.h"
+#include "crash_report.h"
 
 extern "C" {
   #include "sl_component_catalog.h"

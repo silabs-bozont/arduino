@@ -32,13 +32,16 @@ compiler.elf2hex.cmd=arm-none-eabi-objcopy
 compiler.ldflags={build.ld_flags} -Wl,--no-warn-rwx-segments
 compiler.ldlibs={build.ld_libs}
 compiler.size.cmd=arm-none-eabi-size
-compiler.define=-DF_CPU={build.f_cpu} -DARDUINO={runtime.ide.version} -DARDUINO_SILABS="{version}" -DARDUINO_BOARD_{build.board} -DARDUINO_ARCH_{build.arch} -DARDUINO_SILABS_{build.platform}
+compiler.define=-DF_CPU={build.f_cpu} -DARDUINO={runtime.ide.version} -DARDUINO_SILABS="{version}" -DARDUINO_BOARD_{build.board} -DARDUINO_ARCH_{build.arch} -DARDUINO_SILABS_{build.platform} {build.crash_report_flag}
 compiler.optimization_flags=-Os
 compiler.optimization_flags.release=-Os
 compiler.optimization_flags.debug=-O0
 compiler.mapfile_path="{build.path}/{build.project_name}.map"
 
 build.extra_flags=
+
+# Set by the "Crash report" menu of the boards
+build.crash_report_flag=
 
 # Add the include list and the precompiled libraries for the selected board
 compiler.silabs.flags={build.include_list}

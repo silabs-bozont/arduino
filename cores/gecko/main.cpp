@@ -50,6 +50,7 @@ int main()
   RMU_ResetCauseClear();
   #endif
 
+  crash_report_init();
   sl_main_second_stage_init();
   init_arduino_variant();
   system_init_finished = true;

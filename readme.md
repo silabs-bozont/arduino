@@ -120,6 +120,57 @@ There are some additional functions besides the standard Arduino API you can cal
  - `getHeapHighWatermark()` - returns the highest recorded heap usage in bytes
  - `resetHeapHighWatermark()` - resets the highest recorded heap usage
 
+## Crash report
+When a sketch crashes, the core prints a short report on `Serial` and resets the device. It covers:
+ - CPU faults: invalid memory access, call through a bad function pointer, undefined instruction and similar
+ - Stack overflow of a task, when the RTOS detects it
+
+The report is only printed if `Serial.begin()` was called. It looks like this (the values are an example):
+
+```
+========== CRASH REPORT ==========
+Cause    : Invalid memory access at 0x00000004 (null pointer?) [HardFault]
+Context  : Arduino task (setup/loop)
+Registers: PC 0x0800662e LR 0x08006671 SP 0x20003f48 xPSR 0x61000000
+           R0 0x00000004 R1 0x0000002a R2 0x00000000 R3 0x00000004 R12 0x00000000
+Status   : CFSR 0x00008200 HFSR 0x40000000 MMFAR 0x00000004 BFAR 0x00000004
+Backtrace: 0x0800662e 0x08006670 0x080069a2 0x0800d1c4
+Uptime   : 12345 ms
+Decode   : arm-none-eabi-addr2line -pfiaC -e <sketch>.elf <backtrace addresses>
+Resetting the device
+==================================
+```
+
+ - `Cause` tells what went wrong, `Context` tells which task or interrupt handler was running.
+ - `Backtrace` lists code addresses, innermost first: where the crash happened, then the callers found on the stack. The first entries are the reliable ones - towards the end of the list there can be addresses left on the stack by earlier calls.
+ - The other lines are the raw CPU registers for deeper analysis.
+
+### Decoding the backtrace
+The addresses are turned into function names and source lines with the `addr2line` tool of the compiler, using the `.elf` file of the exact build running on the device:
+ 1. Get the `.elf` file with *Sketch > Export Compiled Binary* - it is placed in the `build` folder of the sketch.
+ 2. Run `addr2line` from the toolchain installed with the core (`packages/SiliconLabs/tools/gcc-arm-none-eabi/<version>/bin` in the Arduino data folder) with the addresses from the report:
+```
+arm-none-eabi-addr2line -pfiaC -e my_sketch.ino.elf 0x0800662e 0x08006670 0x080069a2 0x0800d1c4
+```
+
+### Adding your own lines
+Define `crash_report_user_hook()` in the sketch to add lines to the report or to put outputs into a safe state before the reset. It runs in the fault handler with interrupts disabled, so it must be short and cannot use `Serial` or `delay()` - use `crash_report_print()` and `crash_report_print_hex()` for output:
+```cpp
+void crash_report_user_hook()
+{
+  crash_report_print("Firmware : 1.2.3\r\n");
+}
+```
+
+### Turning it off
+Select *Tools > Crash report > Disabled*. This removes the report from the build (it takes around 3.5 kB of flash) and brings back the fault handling of the SDK of the selected protocol stack: without a radio stack or with BLE the device halts on a fault, with Matter it logs the fault to the Matter log and halts, with Zigbee it stores the crash details for the Zigbee stack and resets.
+
+### Notes
+ - With the report enabled the device resets after a crash on every protocol stack.
+ - With Matter and Zigbee the report replaces the fault handlers of the SDK. With Zigbee this means the stack's own crash details are not stored for the next boot, and a failed assert inside the Zigbee stack shows up as an *Undefined instruction* crash with the assert location in the backtrace.
+ - The memory allocation failure hook of Matter and the asserts of the radio (RAIL) are still handled by the SDKs.
+ - The `crash_report` example under *File > Examples > Silicon Labs* crashes on purpose to show the report.
+
 
 ## Debugging with J-Link on Silicon Labs boards
 All Silicon Labs boards (except for the Nano Matter) come equipped with an onboard *SEGGER J-Link debugger* which can be used from the Arduino IDE. In order to utilize this feature you'll need the following:

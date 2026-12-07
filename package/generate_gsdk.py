@@ -186,6 +186,9 @@ def generate_gsdk(current_platform_config):
         weaken_matter_start_app_task_in_archive(gsdk_archive)
         # WatchdogTimer owns WDOG0_IRQHandler when used; weaken Matter's fault-report handler
         weaken_matter_wdog0_irq_handler_in_archive(gsdk_archive)
+    if is_matter or is_zigbee:
+        # The core's crash report owns the fault handlers; keep the SDK ones under another name
+        rename_sdk_fault_handlers_in_archive(os.path.join(slc_output_dir, "gsdk.a"))
     apply_license_to_unlicensed_files(slc_output_dir + "autogen")
     apply_license_to_unlicensed_files(slc_output_dir + "config")
     if prebuild:
@@ -1520,6 +1523,36 @@ def weaken_matter_wdog0_irq_handler_in_archive(archive_path):
         print(f"Weakened WDOG0_IRQHandler in {archive_path}")
         return True
     return False
+
+
+# Fault handlers and hooks owned by the Arduino core (cores/gecko/crash_report.cpp)
+CRASH_REPORT_SDK_SYMBOL_PREFIX = "arduino_sdk_"
+CRASH_REPORT_SDK_SYMBOLS = [
+    "HardFault_Handler",
+    "BusFault_Handler",
+    "UsageFault_Handler",
+    "mpu_fault_handler",
+    "vApplicationStackOverflowHook",
+]
+# Archive members in which the SDKs define them: Matter and Zigbee (legacy HAL)
+CRASH_REPORT_SDK_MEMBERS = ["SoftwareFaultReports.o", "faults.o"]
+
+
+def rename_sdk_fault_handlers_in_archive(archive_path):
+    """
+    The Matter and Zigbee SDKs define their own fault handlers, and the Arduino
+    core defines the same symbols for its crash report. Rename the SDK ones to
+    'arduino_sdk_<name>' so both can be linked. The core forwards to the renamed
+    SDK handlers when the crash report is disabled, see crash_report.cpp.
+    Running this again on an already processed archive changes nothing.
+    """
+    objcopy_args = [
+        f"--redefine-sym={name}={CRASH_REPORT_SDK_SYMBOL_PREFIX}{name}"
+        for name in CRASH_REPORT_SDK_SYMBOLS
+    ]
+    for member in CRASH_REPORT_SDK_MEMBERS:
+        if _mutate_archive_member(archive_path, member, objcopy_args, ".crash_report_tmp"):
+            print(f"Renamed the SDK fault handlers of {member} in {archive_path}")
 
 
 def rename_sl_i2c_irq_handlers_in_archive(archive_path):
